@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Список покупок</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f5130">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ec,#101712);--card:light-dark(#fff,#18221b);--ink:light-dark(#18241b,#eef2ea);--mute:light-dark(#5e6b61,#9faea2);--line:light-dark(#e3e0d3,#2a362d);--band:#1f5130;--band2:#2c6b41;--acc:#e8452c;--ok:#3a9a55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#f4f7ef;padding:6px 0 6px}
+header .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:18px;line-height:1.2;margin:0;font-weight:800}
+.stats{display:flex;gap:6px}
+.stat{background:var(--band2);border-radius:8px;padding:1px 8px;display:flex;align-items:baseline;gap:4px}
+.stat b{font-size:15px;line-height:1.4;font-weight:700}
+.stat span{font-size:12px;opacity:.85}
+.stat.left b{color:#ffd8cf}
+.bar{height:5px;background:#163b23;border-radius:4px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#8fd6a0;border-radius:8px;transition:width .3s}
+.pct{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>Список покупок</h1>
+    <div class="stats">
+      <div class="stat"><b id="sTotal">0</b><span>всего</span></div>
+      <div class="stat"><b id="sDone">0</b><span>куплено</span></div>
+      <div class="stat left"><b id="sLeft">0</b><span>осталось</span></div>
+    </div></div>
+    <div class="bar"><i id="pBar"></i></div>
+    <div class="pct" id="pTxt">Список пуст</div>
+  </div>
+</header>
+
+<style>
+.add{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0 2px}
+.row{display:flex;gap:8px}
+.row input{flex:1;height:44px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px;font-size:16px}
+.btn{height:44px;border:0;border-radius:12px;padding:0 18px;background:var(--acc);color:#fff;font-weight:700;flex:none}
+.ghost{background:transparent;border:2px solid var(--line);color:var(--ink);font-weight:500}
+.mic{width:44px;padding:0;font-size:20px}.mic.on{background:var(--acc);border-color:var(--acc)}
+.paste{margin-top:2px}
+.paste summary{cursor:pointer;font-size:14px;font-weight:500;color:var(--mute);padding:4px 0}
+.paste textarea{width:100%;min-height:130px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px;resize:vertical}
+.paste .row{margin-top:8px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+<section class="add">
+  <div class="wrap">
+    <form class="row" id="addForm" autocomplete="off">
+      <input id="addInput" placeholder="Молоко 2 л, хлеб, яйца" aria-label="Новая позиция">
+      <button class="btn ghost mic" id="micBtn" type="button" hidden aria-label="Надиктовать">🎤</button>
+      <button class="btn" type="submit">Добавить</button>
+    </form>
+    <details class="paste" id="pasteBox">
+      <summary>Вставить список текстом (из Telegram)</summary>
+      <textarea id="pasteText" placeholder="Хлеб&#10;Молоко 2 л&#10;Яйца 10 шт, сыр, помидоры"></textarea>
+      <div class="row">
+        <button class="btn" type="button" id="pasteBtn">Добавить всё</button>
+      </div>
+      <p class="hint">Каждая строка или позиция через запятую станет отдельным пунктом. Количество (2 шт, 1 кг, 500 г, x3) распознаётся само. Голосом: микрофон на клавиатуре телефона, говори «запятая» между продуктами.</p>
+    </details>
+  </div>
+</section>
+
+<style>
+main{padding:6px 0 120px}
+.grp{margin:10px 0 3px;font-size:13px;font-weight:700;color:var(--mute);display:flex;justify-content:space-between}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+li{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line);min-height:42px}
+li:first-child{border-top:0}
+.tick{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;text-align:start;padding:5px 4px 5px 12px;min-height:42px}
+.box{flex:none;width:22px;height:22px;border:2px solid var(--mute);border-radius:6px;display:grid;place-items:center}
+.done .box{background:var(--ok);border-color:var(--ok)}
+.done .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.nm{font-size:16px;line-height:1.3}
+.new{flex:none;font-size:12px;font-weight:700;background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px}
+.qt{font-size:14px;color:var(--mute);white-space:nowrap}
+.done .nm{text-decoration:line-through;color:var(--mute)}
+.del{flex:none;width:40px;height:40px;margin-right:2px;border:0;background:none;color:var(--mute);font-size:22px;line-height:1;border-radius:10px}
+.del:hover{color:var(--acc)}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tools .btn{height:44px;font-size:15px}
+.status{font-size:13px;color:var(--mute);margin-top:14px}
+</style>
+<main class="wrap">
+  <div id="list"><div class="empty" id="loading">Загружаю список…</div></div>
+  <div class="tools">
+    <button class="btn ghost" id="hideBtn" type="button">Скрыть купленные</button>
+    <button class="btn ghost" id="clearDoneBtn" type="button">Удалить купленные</button>
+    <button class="btn ghost" id="clearAllBtn" type="button">Очистить всё</button>
+    <button class="btn ghost" id="copyBtn" type="button">Скопировать остаток</button>
+    <button class="btn ghost" id="shareBtn" type="button">Ссылка для второго человека</button>
+  </div>
+  <div class="status" id="status"></div>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18241b;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 6px 24px #0004;max-width:calc(100% - 24px);z-index:20}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:#9fe0ae;font-weight:700;height:40px;padding:0 10px}
+.dlg{position:fixed;inset:0;background:#0007;display:none;place-items:center;z-index:30;padding:16px}
+.dlg.on{display:grid}
+.dlg div{background:var(--card);border-radius:16px;padding:20px;max-width:360px;width:100%}
+.dlg p{margin:0 0 16px;font-size:17px}
+.dlg .row{justify-content:flex-end}
+</style>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="undoBtn" type="button">Вернуть</button></div>
+<div class="dlg" id="dlg"><div><p id="dlgTxt"></p><div class="row"><button class="btn ghost" id="dlgNo" type="button">Отмена</button><button class="btn" id="dlgYes" type="button">Да</button></div></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const CATS=[
+ ['Овощи и фрукты',/овощ|фрукт|помид|томат|огурц|огурец|огурч|картоф|картош|морков|лук|чеснок|капуст|перец|кабач|баклаж|свекл|буряк|зелень|укроп|петруш|салат|шпинат|яблок|банан|апельс|мандар|лимон|груш|виноград|ягод|клубник|авокад|киви|гриб|шампин|редис|тыкв|кукуруз/i],
+ ['Молочное и яйца',/масло(?!.*(подсол|олив|растит))|молок|кефир|йогурт|сыр|творог|сметан|сливк|масло слив|сливочн|ряженк|яйц|яйко|айран|моцарел|брынз/i],
+ ['Мясо и рыба',/печень(?!е)|мяс|курин|курк|куриц|филе|фарш|свин|говя|телят|индей|колбас|сосис|ветчин|бекон|рыб|лосос|семг|сёмг|тунец|кревет|кальмар|сельд|скумбр/i],
+ ['Хлеб и выпечка',/хлеб|батон|багет|булк|булоч|лаваш|лепеш|круасс|тост/i],
+ ['Бакалея',/круп|рис|гречк|макарон|спагет|паст[аы]|мук[аи]|сахар|соль|масло подс|подсолн|оливк|оливков|чай|кофе|овсян|хлопь|мюсли|консерв|соус|кетчуп|майонез|горчиц|специ|приправ|уксус|мёд|мед|варень|фасол|горох|чечевиц|орех|сухофр/i],
+ ['Сладкое и снеки',/шокол|конфет|печень|торт|пирож|чипс|сухар|мороже|вафл|зефир|снек/i],
+ ['Напитки',/вод[аы]|сок|лимонад|кола|пиво|вино|минерал|газиров|напит|морс|компот/i],
+ ['Замороженное',/заморож|пельмен|вареник|морожен/i],
+ ['Дом и гигиена',/туалетн|бумаг|салфет|мыло|шампун|гель|зубн|щетк|порош|стирал|средств|губк|пакет|фольг|пленк|плёнк|батарейк|подгуз|прокладк|дезодор|отбел|освежит/i]
+];
+const OTHER='Другое';
+const catOf=n=>{if(/масл/i.test(n)&&/подсол|олив|растит/i.test(n))return 'Бакалея';for(const [c,r] of CATS)if(r.test(n))return c;return OTHER};
+const ORDER=[...CATS.map(c=>c[0]),OTHER];
+
+const QTY=/(?:^|\s)((?:[x×х]\s*\d+(?:[.,]\d+)?)|(?:\d+(?:[.,]\d+)?\s*(?:шт|кг|гр|г|л|мл|уп|упак|упаковк[аи]|упаковок|литр[аов]*|килограмм[аов]*|грамм[аов]*|пач|пачк[аи]|бут|бутыл[киь]*|банк[аи]?|пак|пакет[аов]*|десят[окк]*|штук[аи]?)\.?)|(?:\d+(?:[.,]\d+)?))\s*$/i;
+function parseOne(raw){
+  let s=raw.replace(/^[\s\-–—•*·▪️✅☑️✔️🔹🔸➖>\d]+[.)]\s+/u,'').replace(/^[\s\-–—•*·▪️✅☑️✔️🔹🔸➖>]+/u,'').replace(/\s+/g,' ').trim();
+  if(!s)return null;
+  let qty='';
+  const m=s.match(QTY);
+  if(m&&m.index>0){qty=m[1].replace(/^[x×х]\s*/i,'×').trim();s=s.slice(0,m.index).replace(/[\s,:\-–—]+$/,'').trim()}
+  else{const m2=s.match(/^(\d+(?:[.,]\d+)?\s*(?:шт|кг|гр|г|л|мл|уп|пач|бут|банк[аи]?)\.?)\s+(.+)$/i);if(m2){qty=m2[1];s=m2[2]}}
+  if(!s)return null;
+  s=s.charAt(0).toUpperCase()+s.slice(1);
+  return {name:s.slice(0,120),qty:qty.slice(0,30)};
+}
+function parseText(t){
+  return t.replace(/\s+запятая\s*/gi,', ').split(/\r?\n/).flatMap(l=>/\d[.,]\d/.test(l)?l.split(/[;]/):l.split(/[;,]/)).flatMap(l=>l.split(/\s+и\s+/i)).flatMap(splitRunOn).map(parseOne).filter(Boolean);
+}
+/* dictated text often comes without commas: "сметана масло ягоды к сырникам куриное филе" */
+const GLUE=/^(к|в|во|для|с|со|без|на|по|из|от|до|под)$/i;
+const UNIT=/^(\d+([.,]\d+)?|шт|кг|гр|г|л|мл|уп|упак|упаковк[аи]|упаковок|пачк[аи]|пачек|бутылк[аи]|банк[аи]|пакет[аов]*|штук[аи]?|литр[аов]*|килограмм[аов]*|грамм[аов]*|[x×х]\d+)\.?$/i;
+const ADJ=/(ое|ый|ий|ая|яя|ые|ие|ой|ее|ья|ье|ьи|ого|ых|их)$/i;
+const NOUN_ADJ=/^(мороженое|пирожное|жаркое|печенье|варенье|какао)$/i;
+function splitRunOn(chunk){
+  const w=chunk.trim().split(/\s+/).filter(Boolean);
+  if(w.length<4)return [chunk];
+  const out=[];let cur=[],join=false;
+  w.forEach((x,i)=>{
+    const bare=x.replace(/[?!.]+$/,'');
+    const adj=ADJ.test(bare)&&!NOUN_ADJ.test(bare),nx=(w[i+1]||'').replace(/[?!.]+$/,'');
+    const adjBack=adj&&!join&&(i===w.length-1||(ADJ.test(nx)&&!NOUN_ADJ.test(nx)));
+    const attach=i>0&&(join||adjBack||GLUE.test(bare)||UNIT.test(bare)||/^[A-ZА-ЯЁ]/.test(x));
+    if(attach||!cur.length)cur.push(x);else{out.push(cur.join(' '));cur=[x]}
+    join=GLUE.test(bare)||(adj&&!adjBack&&i<w.length-1);
+  });
+  if(cur.length)out.push(cur.join(' '));
+  return out;
+}
+
+let items={};let hideDone=false;let db=null;let mode='loading';let lastRemoved=[];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function render(){
+  const arr=Object.values(items).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const total=arr.length,done=arr.filter(i=>i.done).length,left=total-done;
+  $('sTotal').textContent=total;$('sDone').textContent=done;$('sLeft').textContent=left;
+  const p=total?Math.round(done/total*100):0;
+  $('pBar').style.width=p+'%';
+  $('pTxt').textContent=!total?'Список пуст':left?`Куплено ${p}% — осталось ${left} ${word(left)}`:'Всё куплено';
+  $('hideBtn').textContent=hideDone?'Показать купленные':'Скрыть купленные';
+  if(mode==='loading')return;
+  if(!total){$('list').innerHTML='<div class="empty"><b>Пока пусто</b>Добавь позицию сверху или вставь список текстом</div>';return}
+  const groups={};
+  for(const it of arr){if(hideDone&&it.done)continue;(groups[it.cat||catOf(it.name)]??=[]).push(it)}
+  const html=ORDER.filter(c=>groups[c]).map(c=>{
+    const g=groups[c].sort((a,b)=>(a.done-b.done)||((a.ts||0)-(b.ts||0)));
+    const gl=g.filter(i=>!i.done).length;
+    return `<div class="grp"><span>${esc(c)}</span><span>${gl?gl+' осталось':'готово'}</span></div><ul>${g.map(it=>`<li class="${it.done?'done':''}" data-id="${esc(it.id)}"><button class="tick" type="button" aria-pressed="${it.done}"><span class="box"></span><span class="nm">${esc(it.name)}</span>${fresh[it.id]&&!it.done?'<span class="new">новое</span>':''}${it.qty?`<span class="qt">${esc(it.qty)}</span>`:''}</button><button class="del" type="button" aria-label="Удалить ${esc(it.name)}">×</button></li>`).join('')}</ul>`;
+  }).join('');
+  $('list').innerHTML=html||'<div class="empty"><b>Всё куплено</b>Купленные позиции скрыты</div>';
+}
+const word=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'позиция':a>=2&&a<=4&&(b<10||b>=20)?'позиции':'позиций'};
+
+/* storage: shared db, or this browser only */
+const LS='shoplist.v1';
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}};
+const mine=new Set();let firstSnap=true;const fresh={};
+async function put(it){mine.add(it.id);items[it.id]=it;render();if(db){try{await db.doc('items/'+it.id).set(it)}catch(e){fail()}}else saveLocal()}
+async function patch(id,f){if(!items[id])return;items[id]={...items[id],...f};render();if(db){try{await db.doc('items/'+id).update(f)}catch(e){fail()}}else saveLocal()}
+async function drop(id){delete items[id];render();if(db){try{await db.doc('items/'+id).delete()}catch(e){fail()}}else saveLocal()}
+const fail=()=>{$('status').textContent='Не удалось сохранить изменение — проверь соединение.'};
+
+function addMany(list){
+  const base=Date.now();
+  list.forEach((p,i)=>put({id:uid(),name:p.name,qty:p.qty,cat:catOf(p.name),done:false,ts:base+i}));
+}
+
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('addInput').value;const l=parseText(v);if(l.length){addMany(l);$('addInput').value=''}});
+$('pasteBtn').addEventListener('click',()=>{const l=parseText($('pasteText').value);if(!l.length)return;addMany(l);$('pasteText').value='';$('pasteBox').open=false;toast(`Добавлено: ${l.length}`,false)});
+$('list').addEventListener('click',e=>{
+  const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;
+  if(e.target.closest('.del')){lastRemoved=[{...items[id]}];drop(id);toast('Удалено',true)}
+  else if(e.target.closest('.tick'))patch(id,{done:!items[id].done});
+});
+$('hideBtn').addEventListener('click',()=>{hideDone=!hideDone;render()});
+$('clearDoneBtn').addEventListener('click',()=>{const d=Object.values(items).filter(i=>i.done);if(!d.length)return;ask(`Удалить купленные (${d.length})?`,()=>{lastRemoved=d.map(i=>({...i}));d.forEach(i=>drop(i.id));toast(`Удалено: ${d.length}`,true)})});
+$('clearAllBtn').addEventListener('click',()=>{const d=Object.values(items);if(!d.length)return;ask(`Очистить весь список (${d.length})?`,()=>{lastRemoved=d.map(i=>({...i}));d.forEach(i=>drop(i.id));toast('Список очищен',true)})});
+$('copyBtn').addEventListener('click',async()=>{
+  const l=Object.values(items).filter(i=>!i.done).sort((a,b)=>a.ts-b.ts).map(i=>'• '+i.name+(i.qty?' — '+i.qty:'')).join('\n');
+  try{await navigator.clipboard.writeText(l||'Всё куплено');toast('Скопировано',false)}catch(e){toast('Не удалось скопировать',false)}
+});
+
+let tt;function toast(t,undo){$('toastTxt').textContent=t;$('undoBtn').style.display=undo?'':'none';$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),5000)}
+$('undoBtn').addEventListener('click',()=>{lastRemoved.forEach(put);lastRemoved=[];$('toast').classList.remove('on')});
+let yes=null;function ask(t,f){$('dlgTxt').textContent=t;yes=f;$('dlg').classList.add('on');$('dlgYes').focus()}
+$('dlgNo').addEventListener('click',()=>{$('dlg').classList.remove('on');yes=null});
+$('dlgYes').addEventListener('click',()=>{$('dlg').classList.remove('on');yes&&yes();yes=null});
+
+
+/* voice: browser speech recognition where supported; else the phone keyboard's mic */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,listening=false,base='';
+if(SR){$('micBtn').hidden=false;
+  $('micBtn').addEventListener('click',()=>{
+    if(listening){rec&&rec.stop();return}
+    base=$('addInput').value.trim();
+    rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=false;
+    rec.onresult=e=>{let fin='',tmp='';for(const r of e.results){if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}
+      $('addInput').value=[base,fin||tmp].filter(Boolean).join(', ')};
+    rec.onstart=()=>{listening=true;$('micBtn').classList.add('on')};
+    rec.onend=()=>{listening=false;$('micBtn').classList.remove('on')};
+    rec.onerror=e=>{if(e.error==='not-allowed'){$('micBtn').hidden=true;toast('Нет доступа к микрофону',false)}};
+    try{rec.start()}catch(e){}
+  });
+}
+
+let unseen=0;const baseTitle=document.title;
+function notifyNew(added){
+  const now=Date.now();added.forEach(a=>fresh[a.id]=now);
+  const names=added.slice(0,3).map(a=>a.name).join(', ')+(added.length>3?` и ещё ${added.length-3}`:'');
+  toast('Добавлено: '+names,false);
+  if(document.hidden){unseen+=added.length;document.title=`(${unseen}) ${baseTitle}`}
+  try{navigator.vibrate?.(150)}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){unseen=0;document.title=baseTitle}});
+setInterval(()=>{const t=Date.now();let ch=false;for(const k in fresh)if(t-fresh[k]>600000){delete fresh[k];ch=true}if(ch)render()},30000);
+
+function localMode(msg){
+  mode='local';try{items=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){items={}}
+  $('status').textContent=msg;render();
+}
+/* list key: secret part of the link, so only people with the link see the list */
+let KEY='';
+try{KEY=(location.hash.match(/k=([A-Za-z0-9_-]{24,})/)||[])[1]||localStorage.getItem('shoplist.key')||''}catch(e){}
+if(!KEY){const a=new Uint8Array(28);crypto.getRandomValues(a);KEY=[...a].map(b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b%62]).join('')}
+try{localStorage.setItem('shoplist.key',KEY)}catch(e){}
+if(!location.hash.includes('k='+KEY))history.replaceState(null,'',location.pathname+location.search+'#k='+KEY);
+const shareLink=()=>location.origin+location.pathname+'#k='+KEY;
+$('shareBtn').addEventListener('click',async()=>{
+  const url=shareLink();
+  try{if(navigator.share){await navigator.share({title:'Список покупок',url});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована — отправь её',false)}catch(e){prompt('Скопируй ссылку:',url)}
+});
+
+const firebaseConfig={
+  apiKey:"AIzaSyA7KYXmJZJE08gop0gGxzzl-9QlRPOaaq4",
+  authDomain:"shopping-list-817bf.firebaseapp.com",
+  projectId:"shopping-list-817bf",
+  storageBucket:"shopping-list-817bf.firebasestorage.app",
+  messagingSenderId:"656897020891",
+  appId:"1:656897020891:web:352446372cf930015c4dfe"
+};
+const timer=setTimeout(()=>{if(mode==='loading')localMode('Нет связи с сервером — список сохраняется только на этом устройстве.')},10000);
+render();
+try{
+  firebase.initializeApp(firebaseConfig);
+  const fs=firebase.firestore();
+  try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  const col=fs.collection('lists').doc(KEY).collection('items');
+  db={doc:p=>col.doc(p.slice(6))};
+  col.onSnapshot(snap=>{
+    clearTimeout(timer);
+    const next={};for(const s of snap.docs){const v=s.data();if(v&&v.name)next[s.id]={...v,id:s.id}}
+    if(!firstSnap){const added=Object.values(next).filter(v=>!items[v.id]&&!mine.has(v.id));if(added.length)notifyNew(added)}
+    firstSnap=false;
+    items=next;mode='db';$('status').textContent=snap.metadata.fromCache?'Нет сети — изменения отправятся, когда появится связь.':'Синхронизировано — список одинаковый у всех, у кого есть ссылка.';render();
+  },err=>{clearTimeout(timer);db=null;localMode('Не удалось подключиться к общему списку — работаю на этом устройстве.')});
+}catch(e){clearTimeout(timer);db=null;localMode('Не удалось загрузить синхронизацию — работаю на этом устройстве.')}
+}
+</script>
+</body>
+</html>
