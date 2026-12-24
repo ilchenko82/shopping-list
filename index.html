@@ -2,9 +2,14 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Список покупок</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Покупки">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1f5130">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +29,7 @@ button{cursor:pointer}
 <body>
 
 <style>
-header{background:var(--band);color:#f4f7ef;padding:6px 0 6px}
+header{background:var(--band);color:#f4f7ef;padding:calc(6px + env(safe-area-inset-top)) 0 6px}
 header .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h1{font-size:18px;line-height:1.2;margin:0;font-weight:800}
 .stats{display:flex;gap:6px}
@@ -110,12 +115,13 @@ li:first-child{border-top:0}
     <button class="btn ghost" id="clearAllBtn" type="button">Очистить всё</button>
     <button class="btn ghost" id="copyBtn" type="button">Скопировать остаток</button>
     <button class="btn ghost" id="shareBtn" type="button">Ссылка для второго человека</button>
+    <button class="btn" id="installBtn" type="button" hidden>Установить приложение</button>
   </div>
   <div class="status" id="status"></div>
 </main>
 
 <style>
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18241b;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 6px 24px #0004;max-width:calc(100% - 24px);z-index:20}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#18241b;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;box-shadow:0 6px 24px #0004;max-width:calc(100% - 24px);z-index:50}
 .toast.on{display:flex}
 .toast button{background:none;border:0;color:#9fe0ae;font-weight:700;height:40px;padding:0 10px}
 .dlg{position:fixed;inset:0;background:#0007;display:none;place-items:center;z-index:30;padding:16px}
@@ -124,6 +130,22 @@ li:first-child{border-top:0}
 .dlg p{margin:0 0 16px;font-size:17px}
 .dlg .row{justify-content:flex-end}
 </style>
+<style>
+.join{position:fixed;inset:0;background:var(--bg);z-index:40;display:none;padding:calc(40px + env(safe-area-inset-top)) 20px 20px}
+.join.on{display:block}
+.join h2{font-size:24px;line-height:1.15;margin:0 0 8px}
+.join p{color:var(--mute);margin:0 0 16px}
+.join input{width:100%;height:48px;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px;font-size:16px;margin-bottom:10px}
+.join .btn{width:100%;margin-bottom:10px}
+.ios{font-size:14px;color:var(--mute);margin-top:10px}
+</style>
+<div class="join" id="join"><div class="wrap">
+  <h2>Открыть список покупок</h2>
+  <p>Вставь ссылку на ваш общий список — её можно взять у того, кто его создал (кнопка «Ссылка для второго человека»).</p>
+  <input id="joinInput" placeholder="https://…#k=…" aria-label="Ссылка на список" autocomplete="off">
+  <button class="btn" id="joinBtn" type="button">Открыть список</button>
+  <button class="btn ghost" id="newBtn" type="button">Создать новый пустой список</button>
+</div></div>
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="undoBtn" type="button">Вернуть</button></div>
 <div class="dlg" id="dlg"><div><p id="dlgTxt"></p><div class="row"><button class="btn ghost" id="dlgNo" type="button">Отмена</button><button class="btn" id="dlgYes" type="button">Да</button></div></div></div>
 
@@ -279,9 +301,26 @@ function localMode(msg){
 /* list key: secret part of the link, so only people with the link see the list */
 let KEY='';
 try{KEY=(location.hash.match(/k=([A-Za-z0-9_-]{24,})/)||[])[1]||localStorage.getItem('shoplist.key')||''}catch(e){}
-if(!KEY){const a=new Uint8Array(28);crypto.getRandomValues(a);KEY=[...a].map(b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b%62]).join('')}
-try{localStorage.setItem('shoplist.key',KEY)}catch(e){}
-if(!location.hash.includes('k='+KEY))history.replaceState(null,'',location.pathname+location.search+'#k='+KEY);
+const newKey=()=>{const a=new Uint8Array(28);crypto.getRandomValues(a);return [...a].map(b=>'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[b%62]).join('')};
+const useKey=k=>{try{localStorage.setItem('shoplist.key',k)}catch(e){}location.replace(location.pathname+location.search+'#k='+k);location.reload()};
+if(!KEY){
+  /* opened without a list link (e.g. a fresh home-screen app on iPhone): ask for the link instead of silently making an empty list */
+  $('join').classList.add('on');
+  $('joinBtn').addEventListener('click',()=>{const m=$('joinInput').value.match(/k=([A-Za-z0-9_-]{24,})/)||$('joinInput').value.trim().match(/^([A-Za-z0-9_-]{24,})$/);if(m)useKey(m[1]);else{$('joinInput').focus();toast('В ссылке нет ключа списка (#k=…)',false)}});
+  $('newBtn').addEventListener('click',()=>useKey(newKey()));
+}
+try{if(KEY)localStorage.setItem('shoplist.key',KEY)}catch(e){}
+if(KEY&&!location.hash.includes('k='+KEY))history.replaceState(null,'',location.pathname+location.search+'#k='+KEY);
+
+/* app install: Android shows a button, iPhone gets a hint once */
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('installBtn').hidden=false});
+$('installBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('installBtn').hidden=true});
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;toast('Приложение установлено',false)});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standalone){$('installBtn').hidden=false;$('installBtn').textContent='Как установить на iPhone';
+  $('installBtn').addEventListener('click',()=>{if(!deferred)toast('Safari: «Поделиться» → «На экран „Домой“»',false)})}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 const shareLink=()=>location.origin+location.pathname+'#k='+KEY;
 $('shareBtn').addEventListener('click',async()=>{
   const url=shareLink();
@@ -299,7 +338,7 @@ const firebaseConfig={
 };
 const timer=setTimeout(()=>{if(mode==='loading')localMode('Нет связи с сервером — список сохраняется только на этом устройстве.')},10000);
 render();
-try{
+if(!KEY){clearTimeout(timer)}else try{
   firebase.initializeApp(firebaseConfig);
   const fs=firebase.firestore();
   try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
